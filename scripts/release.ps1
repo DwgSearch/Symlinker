@@ -56,6 +56,9 @@ Set-StrictMode -Version Latest
 
 function Invoke-Native {
     param([string]$File, [string[]]$Arguments)
+    # Native commands write warnings to stderr (e.g. git's LF/CRLF notice). In Windows PowerShell 5.1
+    # those become terminating errors when ErrorActionPreference is Stop, so scope it to Continue here.
+    $ErrorActionPreference = 'Continue'
     & $File @Arguments
     if ($LASTEXITCODE -ne 0) {
         throw "'$File $($Arguments -join ' ')' failed with exit code $LASTEXITCODE."
