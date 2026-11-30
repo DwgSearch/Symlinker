@@ -39,13 +39,33 @@ namespace Symlinker
 
     public static class PathGrouping
     {
+        /// <summary>Hash for a pair of paths, consistent with <see cref="Comparer"/> (HashCode.Combine does not exist on .NET Framework).</summary>
+        internal static int HashPair(string first, string second) =>
+            unchecked((Comparer.GetHashCode(first ?? string.Empty) * 397) ^ Comparer.GetHashCode(second ?? string.Empty));
+
         public static StringComparer Comparer =>
-            OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+            LinkService.IsWindows ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
         /// <summary>
         /// Turns user input (possibly pasted with quotes) into a clean absolute path, or an empty string
         /// when the text is not a fully qualified path.
         /// </summary>
+        /// <summary>Drive-absolute (C:\x), UNC (\\server\share) or, on Linux (tests only), a "/" path. Path.IsPathFullyQualified does not exist on .NET Framework.</summary>
+        internal static bool IsFullyQualified(string path)
+        {
+            if (path.Length >= 2 && (path[0] == '\\' || path[0] == '/') && (path[1] == '\\' || path[1] == '/'))
+            {
+                return true;
+            }
+
+            if (path.Length >= 3 && char.IsLetter(path[0]) && path[1] == ':' && (path[2] == '\\' || path[2] == '/'))
+            {
+                return true;
+            }
+
+            return Path.DirectorySeparatorChar == '/' && path[0] == '/';
+        }
+
         public static string Clean(string path)
         {
             if (string.IsNullOrWhiteSpace(path))
@@ -54,7 +74,7 @@ namespace Symlinker
             }
 
             path = path.Trim().Trim('"').Trim();
-            if (path.Length == 0 || !Path.IsPathFullyQualified(path))
+            if (path.Length == 0 || !IsFullyQualified(path))
             {
                 return string.Empty;
             }

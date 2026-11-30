@@ -3,6 +3,7 @@ namespace Symlinker
     using System;
     using System.Collections.Generic;
     using System.Linq;
+    using System.Net;
     using System.Net.Http;
     using System.Text.Json;
     using System.Text.RegularExpressions;
@@ -31,6 +32,8 @@ namespace Symlinker
     {
         private static readonly Lazy<HttpClient> Http = new(() =>
         {
+            // GitHub and Gitee need TLS 1.2; Windows 7 / old .NET Framework settings do not enable it by default.
+            ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072;
             var client = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
             client.DefaultRequestHeaders.UserAgent.ParseAdd("Symlinker-update-check");
             client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
@@ -142,7 +145,7 @@ namespace Symlinker
         {
             using var response = await Http.Value.GetAsync(source.ApiUrl, cancellationToken).ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
-            return await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            return await response.Content.ReadAsStringAsync().ConfigureAwait(false);
         }
 
         private static bool IsTrustedPage(string url) =>

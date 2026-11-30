@@ -5,7 +5,6 @@ namespace Symlinker
     using System.Diagnostics;
     using System.IO;
     using System.Linq;
-    using System.Runtime.InteropServices;
 
     /// <summary>The kind of link to create.</summary>
     public enum LinkKind
@@ -54,10 +53,10 @@ namespace Symlinker
     public static class LinkService
     {
         internal static StringComparison PathComparison =>
-            OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            IsWindows ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
-        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode, EntryPoint = "CreateHardLinkW")]
-        private static extern bool CreateHardLink(string lpFileName, string lpExistingFileName, IntPtr lpSecurityAttributes);
+        /// <summary>True on Windows (the only place the program runs; the check also lets the tests run on Linux).</summary>
+        internal static bool IsWindows => Path.DirectorySeparatorChar == '\\';
 
         /// <summary>
         /// Combines <paramref name="root"/> and a relative path. Fails if the relative path is empty,
@@ -72,7 +71,7 @@ namespace Symlinker
             }
 
             relative = relative.Trim().TrimStart('\\', '/');
-            if (relative.Length == 0 || Path.IsPathRooted(relative) || relative.IndexOfAny(Path.GetInvalidPathChars()) >= 0 || relative.Contains('"'))
+            if (relative.Length == 0 || Path.IsPathRooted(relative) || relative.IndexOfAny(Path.GetInvalidPathChars()) >= 0 || relative.IndexOf('"') >= 0)
             {
                 return false;
             }
@@ -162,28 +161,11 @@ namespace Symlinker
                 switch (kind)
                 {
                     case LinkKind.Symbolic:
-                        if (targetIsDirectory)
-                        {
-                            Directory.CreateSymbolicLink(linkPath, targetPath);
-                        }
-                        else
-                        {
-                            File.CreateSymbolicLink(linkPath, targetPath);
-                        }
-
+                        LinkApi.Current.CreateSymbolicLink(linkPath, targetPath, targetIsDirectory);
                         break;
 
                     case LinkKind.Hard:
-                        if (!OperatingSystem.IsWindows())
-                        {
-                            throw new PlatformNotSupportedException("Hard links are only supported on Windows.");
-                        }
-
-                        if (!CreateHardLink(linkPath, targetPath, IntPtr.Zero))
-                        {
-                            throw new Win32Exception(Marshal.GetLastWin32Error());
-                        }
-
+                        LinkApi.Current.CreateHardLink(linkPath, targetPath);
                         break;
 
                     case LinkKind.Junction:
@@ -196,8 +178,8 @@ namespace Symlinker
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Win32Exception
                                        or ArgumentException or NotSupportedException or InvalidOperationException)
             {
-                // ERROR_PRIVILEGE_NOT_HELD: symbolic links need administrator rights or Windows Developer Mode.
-                if ((ex.HResult & 0xFFFF) == 1314)
+                // ERROR_PRIVILEGE_NOT_HELD: symbolic links need administrator rights (or Developer Mode on Windows 10+).
+                if ((ex is Win32Exception win32 && win32.NativeErrorCode == 1314) || (ex.HResult & 0xFFFF) == 1314)
                 {
                     return new LinkResult(LinkOutcome.NeedPrivilege, ex.Message);
                 }
@@ -231,17 +213,14 @@ namespace Symlinker
                 return false;
             }
 
-            FileSystemInfo info = (attributes & FileAttributes.Directory) != 0
-                ? new DirectoryInfo(linkPath)
-                : new FileInfo(linkPath);
-            var linkTarget = info.LinkTarget;
+            var linkTarget = LinkApi.Current.GetLinkTarget(linkPath);
             if (string.IsNullOrEmpty(linkTarget))
             {
                 return false;
             }
 
             var baseDirectory = Path.GetDirectoryName(Path.GetFullPath(linkPath)) ?? string.Empty;
-            var resolved = Path.GetFullPath(linkTarget, baseDirectory);
+            var resolved = Path.GetFullPath(Path.IsPathRooted(linkTarget) ? linkTarget : Path.Combine(baseDirectory, linkTarget));
             return string.Equals(Normalize(resolved), Normalize(targetPath), PathComparison);
         }
 
@@ -313,7 +292,7 @@ namespace Symlinker
         private static void CreateJunction(string linkPath, string targetPath)
         {
             // Junctions have no managed API, so mklink is used. cmd expands %VAR% even inside quotes.
-            if (linkPath.Contains('"') || targetPath.Contains('"') || linkPath.Contains('%') || targetPath.Contains('%'))
+            if (linkPath.IndexOfAny(new[] { '"', '%' }) >= 0 || targetPath.IndexOfAny(new[] { '"', '%' }) >= 0)
             {
                 throw new ArgumentException("Paths for junctions cannot contain quote or percent characters.");
             }
@@ -328,14 +307,16 @@ namespace Symlinker
                 RedirectStandardOutput = true,
             };
 
-            using var process = Process.Start(startInfo)
-                ?? throw new InvalidOperationException("cmd.exe could not be started.");
-            var error = process.StandardError.ReadToEndAsync();
-            var output = process.StandardOutput.ReadToEndAsync();
-            process.WaitForExit();
-            if (process.ExitCode != 0)
+            using (var process = Process.Start(startInfo)
+                ?? throw new InvalidOperationException("cmd.exe could not be started."))
             {
-                throw new IOException((error.Result + output.Result).Trim());
+                var error = process.StandardError.ReadToEndAsync();
+                var output = process.StandardOutput.ReadToEndAsync();
+                process.WaitForExit();
+                if (process.ExitCode != 0)
+                {
+                    throw new IOException((error.Result + output.Result).Trim());
+                }
             }
         }
     }

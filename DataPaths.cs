@@ -44,6 +44,19 @@ namespace Symlinker
             return File.Exists(old) ? old : path;
         }
 
+        /// <summary>Moves a finished temporary file over the real one (File.Move has no overwrite option on .NET Framework).</summary>
+        public static void ReplaceFile(string temp, string path)
+        {
+            if (File.Exists(path))
+            {
+                File.Replace(temp, path, null);
+            }
+            else
+            {
+                File.Move(temp, path);
+            }
+        }
+
         /// <summary>Creates the folder if needed and proves it is writable by creating and deleting a small file.</summary>
         public static bool IsWritable(string folder)
         {

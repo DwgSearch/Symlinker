@@ -110,7 +110,7 @@ namespace Symlinker
                 PathGrouping.Comparer.Equals(x.Item1, y.Item1) && PathGrouping.Comparer.Equals(x.Item2, y.Item2);
 
             public int GetHashCode((string, string) obj) =>
-                System.HashCode.Combine(PathGrouping.Comparer.GetHashCode(obj.Item1), PathGrouping.Comparer.GetHashCode(obj.Item2));
+                PathGrouping.HashPair(obj.Item1, obj.Item2);
         }
 
         public static LinkResult Run(PlanEntry entry, ConflictPolicy policy) =>

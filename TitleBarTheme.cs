@@ -15,7 +15,7 @@ namespace Symlinker
         private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
 
         [DllImport("dwmapi.dll")]
-        private static extern int DwmSetWindowAttribute(nint hwnd, int attribute, ref int value, int size);
+        private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
 
         /// <summary>Call from the window's SourceInitialized event.</summary>
         public static void Apply(Window window)

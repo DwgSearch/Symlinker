@@ -6,7 +6,7 @@ A small Windows tool for creating **symbolic links, junctions and hard links in 
 
 You keep two lists. The left one holds the folders where links should be created, and the right one holds the real files and folders. Symlinker shows every link it is about to create, then creates them all in one go. Typical use: a shared data folder that has to appear inside several program folders, or the same set of files linked into every new version of an application.
 
-![Symlinker](docs/screenshot_en.png)
+<!-- Add a screenshot here, e.g. ![Symlinker](docs/screenshot.png) -->
 
 ## Features
 
@@ -27,10 +27,10 @@ You keep two lists. The left one holds the folders where links should be created
 
 | Option | Folders | Files | Needs |
 |---|---|---|---|
-| **Symbolic links** | symbolic link | symbolic link | administrator rights **or** Windows Developer Mode |
+| **Symbolic links** | symbolic link | symbolic link | administrator rights, **or** Windows Developer Mode (Windows 10 1703 and later) |
 | **Junction (folders) + hard link (files)** | junction | hard link | nothing special; hard links must stay on the same drive |
 
-Symlinker does not elevate itself, so drag and drop from Explorer keeps working. If creating a symbolic link fails for lack of privileges, the app tells you. Either turn on Developer Mode (in Windows Settings, under *For developers*), start Symlinker as administrator, or switch to the junction + hard link option.
+Symlinker does not elevate itself, so drag and drop from Explorer keeps working. If creating a symbolic link fails for lack of privileges, the app tells you. Either start Symlinker as administrator, turn on Developer Mode (Windows 10 and 11 only, in Windows Settings under *For developers*), or switch to the junction + hard link option. On Windows 7 and 8 only the administrator route and the junction + hard link option exist.
 
 ## Download
 
@@ -38,8 +38,9 @@ Get the latest build from the Releases page on [GitHub](https://github.com/DwgSe
 
 ## Requirements
 
-- Windows 10 or 11
-- [.NET 10 SDK](https://dotnet.microsoft.com/download) to build, or the .NET 10 Desktop Runtime to run a build
+- Windows 7 SP1, 8.1, 10 or 11
+- [.NET Framework 4.8](https://dotnet.microsoft.com/download/dotnet-framework/net48). It is already part of Windows 10 (version 1903 and later) and Windows 11; Windows 7 SP1 and older Windows 10 builds need it installed (on Windows 7 together with the latest Windows updates).
+- To build: a .NET SDK (8 or newer) or Visual Studio 2022
 
 ## Build and run
 
@@ -78,6 +79,7 @@ Nothing is changed on disk until you click that button.
 | `PathGrouping.cs` | Cleans paths and groups them by parent folder (no disk scanning) |
 | `LinkPlanner.cs` | Builds the list of links (all to all or manual pairs) and pre-checks each one |
 | `LinkService.cs` | Creates the links and applies the conflict policy |
+| `LinkApi.cs` | Windows calls for symbolic links, hard links and reading link targets (.NET Framework has no API for them) |
 | `LinkSetStore.cs` | Reads and writes favorites as JSON |
 | `UpdateChecker.cs`, `AppInfo.cs` | Update check against the GitHub and Gitee release feeds; repository names |
 | `AppSettings.cs` | Program settings (`settings.json`) |
@@ -107,7 +109,8 @@ If both sites have a release, the newer one wins, and a site that cannot be reac
 
 ## Known limitations
 
-- Windows only. It is a WPF application.
+- Windows only. It is a WPF application for .NET Framework 4.8 (Windows 7 SP1 and newer).
+- *Add folders…* picks one folder per click; drop several folders onto the list at once to add them together.
 - Hard links cannot cross drives, and junctions only work for folders on local drives.
 - Translations other than English and Chinese were machine-assisted and have not been reviewed by native speakers. Corrections are welcome.
 

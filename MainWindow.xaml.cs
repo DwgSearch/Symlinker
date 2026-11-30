@@ -219,7 +219,7 @@ namespace Symlinker
                 PathGrouping.Comparer.Equals(x.Item1, y.Item1) && PathGrouping.Comparer.Equals(x.Item2, y.Item2);
 
             public int GetHashCode((string, string) obj) =>
-                HashCode.Combine(PathGrouping.Comparer.GetHashCode(obj.Item1), PathGrouping.Comparer.GetHashCode(obj.Item2));
+                PathGrouping.HashPair(obj.Item1, obj.Item2);
         }
 
         /// <summary>Renames paths on one side and keeps the pairs pointing at the renamed paths.</summary>
@@ -379,11 +379,22 @@ namespace Symlinker
                 return;
             }
 
-            var dialog = new Microsoft.Win32.OpenFolderDialog { Multiselect = true };
-            if (dialog.ShowDialog(this) == true)
+            // The classic folder dialog picks one folder at a time; several folders can be dropped onto the list at once.
+            using (var dialog = new System.Windows.Forms.FolderBrowserDialog { ShowNewFolderButton = false })
             {
-                AddPaths(pane, dialog.FolderNames);
+                var owner = new Win32Owner(new System.Windows.Interop.WindowInteropHelper(this).Handle);
+                if (dialog.ShowDialog(owner) == System.Windows.Forms.DialogResult.OK && !string.IsNullOrEmpty(dialog.SelectedPath))
+                {
+                    AddPaths(pane, new[] { dialog.SelectedPath });
+                }
             }
+        }
+
+        private sealed class Win32Owner : System.Windows.Forms.IWin32Window
+        {
+            public Win32Owner(IntPtr handle) => Handle = handle;
+
+            public IntPtr Handle { get; }
         }
 
         private void AddFiles_Click(object sender, RoutedEventArgs e)

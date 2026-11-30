@@ -71,7 +71,7 @@ namespace Symlinker
 
                 var temp = path + ".tmp";
                 File.WriteAllText(temp, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
-                File.Move(temp, path, true);
+                DataPaths.ReplaceFile(temp, path);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {

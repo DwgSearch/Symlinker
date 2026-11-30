@@ -79,7 +79,7 @@ namespace Symlinker
 
             var temp = path + ".tmp";
             File.WriteAllText(temp, JsonSerializer.Serialize(sets.ToList(), Options));
-            File.Move(temp, path, true);
+            DataPaths.ReplaceFile(temp, path);
         }
     }
 }

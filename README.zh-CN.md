@@ -6,7 +6,7 @@
 
 你维护两个列表：左边是要创建链接的位置目录，右边是真实的文件和文件夹。Symlinker 会先列出所有将要创建的链接，确认后一次性全部创建。典型用途：同一份共享数据要出现在多个程序目录里，或者每次新版本软件都要把同一批文件链接进去。
 
-![Symlinker](docs/screenshot_cn.png)
+<!-- 在这里放一张截图，例如 ![Symlinker](docs/screenshot.png) -->
 
 ## 功能
 
@@ -27,10 +27,10 @@
 
 | 选项 | 文件夹 | 文件 | 要求 |
 |---|---|---|---|
-| **符号链接** | 符号链接 | 符号链接 | 管理员权限，**或**开启 Windows 开发者模式 |
+| **符号链接** | 符号链接 | 符号链接 | 管理员权限，**或**开启 Windows 开发者模式（Windows 10 1703 及以上） |
 | **联接（文件夹）+ 硬链接（文件）** | 联接 | 硬链接 | 无特殊要求；硬链接必须在同一磁盘上 |
 
-Symlinker 不会自动提权，所以从资源管理器拖放仍然可用。如果因为权限不足而无法创建符号链接，程序会提示。可以开启开发者模式（在 Windows 设置的“开发者选项”里）、以管理员身份运行 Symlinker，或者改用“联接 + 硬链接”。
+Symlinker 不会自动提权，所以从资源管理器拖放仍然可用。如果因为权限不足而无法创建符号链接，程序会提示。可以以管理员身份运行 Symlinker、开启开发者模式（仅 Windows 10 和 11，在 Windows 设置的“开发者选项”里），或者改用“联接 + 硬链接”。Windows 7 和 8 上只有管理员权限和“联接 + 硬链接”这两种办法。
 
 ## 下载
 
@@ -38,8 +38,9 @@ Symlinker 不会自动提权，所以从资源管理器拖放仍然可用。如�
 
 ## 系统要求
 
-- Windows 10 或 11
-- 编译需要 [.NET 10 SDK](https://dotnet.microsoft.com/download)；只运行编译好的程序需要 .NET 10 桌面运行时
+- Windows 7 SP1、8.1、10 或 11
+- [.NET Framework 4.8](https://dotnet.microsoft.com/download/dotnet-framework/net48)。Windows 10（1903 及以后）和 Windows 11 已自带；Windows 7 SP1 和较旧的 Windows 10 需要先安装（Windows 7 上还需要装好最新的系统更新）。
+- 编译需要 .NET SDK（8 或更新）或 Visual Studio 2022
 
 ## 编译和运行
 
@@ -78,6 +79,7 @@ dotnet run -- --lang de
 | `PathGrouping.cs` | 清理路径并按上级目录分组（不扫描磁盘） |
 | `LinkPlanner.cs` | 生成链接列表（全部对全部或手动配对），并预检每一项 |
 | `LinkService.cs` | 创建链接并执行冲突策略 |
+| `LinkApi.cs` | 创建符号链接、硬链接和读取链接目标的 Windows 调用（.NET Framework 没有这些接口） |
 | `LinkSetStore.cs` | 以 JSON 读写收藏 |
 | `UpdateChecker.cs`、`AppInfo.cs` | 通过 GitHub 和 Gitee 的发行版信息检查更新；仓库名称 |
 | `AppSettings.cs` | 程序设置（`settings.json`） |
@@ -107,7 +109,8 @@ $env:GITEE_TOKEN = "<你的 Gitee 私人令牌>"
 
 ## 已知限制
 
-- 仅支持 Windows（WPF 程序）。
+- 仅支持 Windows（面向 .NET Framework 4.8 的 WPF 程序，支持 Windows 7 SP1 及以上）。
+- “添加文件夹…”每次只能选一个文件夹；要一次加多个，请把多个文件夹拖到列表里。
 - 硬链接不能跨磁盘；联接只适用于本地磁盘上的文件夹。
 - 除英文和中文外，其他语言的译文由机器辅助翻译，没有经过母语者审校，欢迎指正。
 

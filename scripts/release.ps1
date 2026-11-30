@@ -6,7 +6,7 @@
     Steps:
       1. Checks that git is clean and the tag does not exist yet.
       2. Sets <Version> in Symlinker.csproj.
-      3. dotnet publish (win-x64) and zips the result with a SHA-256 file.
+      3. dotnet publish (.NET Framework 4.8, runs on Windows 7 SP1 to 11) and zips the result with a SHA-256 file.
       4. Commits the version change, creates the tag, pushes to both remotes.
       5. Creates the GitHub release (GitHub CLI) and the Gitee release (Gitee API) and uploads the zip.
 
@@ -21,7 +21,7 @@
     .\scripts\release.ps1 -Version 0.2.0 -NotesFile .\notes.md
 
 .NOTES
-    Requirements: .NET 10 SDK, git, and for GitHub the GitHub CLI ("gh auth login" once).
+    Requirements: a .NET SDK (8 or newer) or Visual Studio 2022 to build the net48 project, git, and for GitHub the GitHub CLI ("gh auth login" once).
     For Gitee create a private token at https://gitee.com/profile/personal_access_tokens
     (permission "projects") and put it in the GITEE_TOKEN environment variable.
 #>
@@ -46,9 +46,6 @@ param(
 
     [switch]$SkipGitHub,
     [switch]$SkipGitee,
-
-    # Bundle the .NET runtime (about 70 MB larger, but runs without installing .NET).
-    [switch]$SelfContained,
 
     [switch]$DryRun,
     [switch]$Yes
@@ -85,7 +82,7 @@ $csproj = Get-ChildItem -Path $repoRoot -Recurse -Filter 'Symlinker.csproj' |
 if (-not $csproj) { throw 'Symlinker.csproj was not found.' }
 
 $tag       = "v$Version"
-$flavor    = if ($SelfContained) { 'win-x64-selfcontained' } else { 'win-x64' }
+$flavor    = 'net48'   # runs on Windows 7 SP1 and newer with .NET Framework 4.8
 $distDir   = Join-Path $repoRoot 'dist'
 $publishDir = Join-Path $distDir "publish-$flavor"
 $zipPath   = Join-Path $distDir "Symlinker-$tag-$flavor.zip"
@@ -136,18 +133,24 @@ if ($DryRun) {
 }
 
 # ---------- 1. set the version ----------
-$csprojText = Get-Content -Raw -Encoding UTF8 -Path $csproj.FullName
+# Keep the exact bytes so a dry run or a failed build restores the working copy, not the git version.
+# The csproj may carry uncommitted migration work that `git checkout` would silently discard.
+$csprojBytes = [System.IO.File]::ReadAllBytes($csproj.FullName)
+$csprojText = [System.Text.Encoding]::UTF8.GetString($csprojBytes)
 if ($csprojText -notmatch '<Version>[^<]*</Version>') { throw 'No <Version> element in the project file.' }
 $newText = [regex]::Replace($csprojText, '<Version>[^<]*</Version>', "<Version>$Version</Version>")
 [System.IO.File]::WriteAllText($csproj.FullName, $newText, (New-Object System.Text.UTF8Encoding($true)))
+
+function Restore-Csproj {
+    [System.IO.File]::WriteAllBytes($csproj.FullName, $csprojBytes)
+}
 
 try {
     # ---------- 2. build and zip ----------
     if (Test-Path $publishDir) { Remove-Item -Recurse -Force $publishDir }
     New-Item -ItemType Directory -Force -Path $distDir | Out-Null
 
-    $publishArgs = @('publish', $csproj.FullName, '-c', 'Release', '-r', 'win-x64',
-        '--self-contained', $(if ($SelfContained) { 'true' } else { 'false' }),
+    $publishArgs = @('publish', $csproj.FullName, '-c', 'Release',
         '-p:DebugType=none', '-p:DebugSymbols=false', '-o', $publishDir)
     Invoke-Native 'dotnet' $publishArgs
 
@@ -165,12 +168,12 @@ try {
 }
 catch {
     # Put the project file back so a failed build leaves nothing behind.
-    Invoke-Native 'git' @('checkout', '--', $csproj.FullName)
+    Restore-Csproj
     throw
 }
 
 if ($DryRun) {
-    Invoke-Native 'git' @('checkout', '--', $csproj.FullName)
+    Restore-Csproj
     Write-Host 'Dry run finished. The project file was restored.' -ForegroundColor Yellow
     return
 }
